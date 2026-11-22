@@ -194,6 +194,24 @@ class safe_iframe_helper {
         $widthauto = ($width === null || $width <= 0);
         $heightauto = ($height === null || $height <= 0);
 
+        // Carry over (and strictly validate) any aspect-ratio written in the
+        // source tag's own style, e.g. style="width:100%;aspect-ratio:9/16;...".
+        // Only the bare "W/H" token is reused; nothing else from the original
+        // style can leak into the rebuilt tag, so no CSS injection is possible.
+        // This lets the container honour the content's real orientation
+        // (e.g. portrait 9:16 phone videos) instead of forcing 16:9.
+        $ratio = null; // Normalised "W/H" like "9/16", or null when absent.
+        if (preg_match('/\bstyle\s*=\s*(["\'])(.*?)\1/is', $tag, $m)) {
+            $style = self::decode_entities($m[2]);
+            if (preg_match('/aspect-ratio\s*:\s*([0-9]+)\s*\/\s*([0-9]+)/i', $style, $rm)) {
+                $raww = (int)$rm[1];
+                $rawh = (int)$rm[2];
+                if ($raww > 0 && $rawh > 0) {
+                    $ratio = $raww . '/' . $rawh;
+                }
+            }
+        }
+
         $out = '<iframe src="' . s($src) . '"';
         if ($widthauto) {
             // No usable width: fill the available content width.
@@ -205,6 +223,16 @@ class safe_iframe_helper {
         if (!$heightauto) {
             // Explicit height is trusted.
             $out .= ' height="' . $height . '"';
+        } else if ($ratio !== null) {
+            if ($widthauto) {
+                // Honour the carried-over ratio (e.g. 9/16 for a portrait
+                // video) against the full-width container.
+                $out .= ' style="width:100%;aspect-ratio:' . $ratio . ';border:0"';
+            } else {
+                // Numeric width with a carried-over ratio: derive the height.
+                [$rw, $rh] = explode('/', $ratio, 2);
+                $out .= ' height="' . (int) round($width * $rh / $rw) . '"';
+            }
         } else if ($widthauto) {
             // No width and no height: lock a 16:9 ratio so the height grows
             // proportionally to the (full-width) container.
