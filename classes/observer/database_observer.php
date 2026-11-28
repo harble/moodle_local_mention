@@ -18,6 +18,8 @@ defined('MOODLE_INTERNAL') || die();
  *   3. 解析审核人列表（resolve_reviewer_ids）
  *      - 根据条目的 channels 字段值，匹配用户自定义字段中的审核人配置
  *      - 匹配失败则使用系统管理员兜底
+ *      - 若唯一匹配的审批人就是条目创建人（过滤自审后无其他人选），
+ *        先回退到兜底审核人；兜底也为空时，仅自动内容审批活动回退给创建人本人
  *   4. 更新现有待发送记录（status=0）的审核人列表和内容
  *   5. 退休已发送/已取消的旧记录（seq 设为 -id）
  *   6. 如果没有活跃的 seq=1 记录，则创建新的初始通知
@@ -88,12 +90,6 @@ class database_observer {
             return;
         }
 
-        // 解析审核人列表
-        $reviewerids = self::resolve_reviewer_ids($cm, $record);
-        if (empty($reviewerids)) {
-            return;
-        }
-
         // 获取提交人姓名
         $submitter = $DB->get_record('user', ['id' => $record->userid]);
         $submittername = $submitter ? fullname($submitter) : get_string('user');
@@ -139,6 +135,14 @@ class database_observer {
                 );
                 return;
             }
+        }
+
+        // 解析审核人列表
+        // 注意：自动审批检查位于本步骤之前，审核人列表为空（例如唯一审批人
+        // 是条目创建人时会被 resolve_reviewer_ids 过滤掉）不应阻断自动审批。
+        $reviewerids = self::resolve_reviewer_ids($cm, $record);
+        if (empty($reviewerids)) {
+            return;
         }
 
         $context = \context_module::instance($cm->id);
@@ -516,6 +520,9 @@ class database_observer {
      *    - 按行分割（支持换行分隔的多值配置）
      *    - 与条目 channels 值进行精确匹配
      * 5. 过滤掉条目创建人（不通知自己）
+     *    若过滤后为空（唯一匹配的审批人就是创建人本人）：
+     *    - 先回退到兜底审核人（fallback_reviewers）
+     *    - 兜底也为空时，仅自动内容审批活动回退给创建人本人；其余返回空
      *
      * @param \stdClass $cm 课程模块记录
      * @param \stdClass $record 条目记录
@@ -609,12 +616,33 @@ class database_observer {
             return self::get_fallback_reviewers();
         }
 
-        // 过滤掉条目创建人（不通知自己）
-        $reviewerids = array_values(array_filter($reviewerids, function($id) use ($record) {
+        // 优先过滤掉条目创建人（不通知自己、不允许自审）
+        $nonauthors = array_values(array_filter($reviewerids, function($id) use ($record) {
             return $id != $record->userid;
         }));
+        if (!empty($nonauthors)) {
+            return $nonauthors;
+        }
 
-        return $reviewerids;
+        // 唯一匹配的审批人就是条目创建人本人：
+        // 1. 先回退到兜底审核人（fallback_reviewers），优先交由独立的审核人处理
+        $fallback = self::get_fallback_reviewers();
+        if (!empty($fallback)) {
+            return $fallback;
+        }
+
+        // 2. 兜底审核人也为空时，仅当该 Database 活动配置了自动内容审批
+        //    （auto_approve_databases）才回退给创建人本人，避免"唯一审批人=创建人"
+        //    的条目成为无人知晓的审核黑洞；非自动审批活动保持原行为（不通知、不自审）。
+        $autoapprovedatabases = get_config('local_mention', 'auto_approve_databases');
+        if (!empty($autoapprovedatabases)) {
+            $autoapproveids = array_map('trim', explode(',', $autoapprovedatabases));
+            if (in_array((string)$cm->instance, $autoapproveids, true)) {
+                return $reviewerids;
+            }
+        }
+
+        return [];
     }
 
     /**
@@ -664,10 +692,12 @@ class database_observer {
      *
      * 复用条目审核人的解析规则（resolve_reviewer_ids + get_fallback_reviewers），
      * 用于 mod/data 单视图/列表视图的审批权限控制：仅当当前用户是该条目的
-     * 审核人（或被配置为兜底审核人）时，才对其显示批准/撤销批准操作。
+     * 审核人（或被配置为兜底审核人），或虽然是创建人但在自动内容审批活动中
+     * 回退为其本人审核。
      *
-     * 与发送通知时的一致性：resolve_reviewer_ids 内部会过滤掉条目创建人，
-     * 因此条目作者即便出现在审核人配置中也不会被判定为可审批自己的条目。
+     * 与发送通知时的一致性：resolve_reviewer_ids 默认不返回条目创建人，
+     * 仅当该条目除创建人外没有其他审核人、兜底审核人也为空、且活动配置了
+     * 自动内容审批（auto_approve_databases）时，才回退返回创建人本人。
      *
      * @param \stdClass $cm    课程模块记录
      * @param \stdClass $record 条目记录
@@ -690,11 +720,10 @@ class database_observer {
             return true;
         }
 
+        // 方案二：resolve_reviewer_ids 内部已内聚兜底逻辑——
+        // 过滤创建人后无其他审批人时，先回退到兜底审核人（fallback_reviewers）；
+        // 兜底也为空时，仅自动内容审批活动回退返回创建人本人，其余返回空。
         $reviewers = self::resolve_reviewer_ids($cm, $record);
-        if (empty($reviewers)) {
-            // 无审核人时回到兜底审核人逻辑。
-            $reviewers = self::get_fallback_reviewers();
-        }
 
         return in_array((int)$USER->id, array_map('intval', $reviewers), true);
     }
