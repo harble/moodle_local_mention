@@ -912,4 +912,205 @@ class hook_callbacks {
         // the main content card (#region-main) afterwards.
         $PAGE->requires->js_call_amd('local_mention/content_region_blocks', 'init');
     }
+
+    /**
+     * Callback for before_standard_head_html_generation hook.
+     *
+     * Injects the CSS used by the link preview cards. The styles are only sent
+     * on the native Database activity single-record view page when the feature
+     * is enabled, so no other page pays for them.
+     *
+     * @param before_standard_head_html_generation $hook The hook instance.
+     */
+    public static function before_standard_head_html_generation_link_card(
+        before_standard_head_html_generation $hook
+    ): void {
+        global $PAGE;
+
+        // Respect the admin setting (defaults to enabled when unset).
+        $enable = get_config('local_mention', 'enablelinkcard');
+        if ($enable === null) {
+            $enable = true;
+        }
+        if ((bool)$enable === false) {
+            return;
+        }
+
+        // Only operate on the native Database activity view page.
+        if (strpos($PAGE->url->out(), '/mod/data/view.php') === false) {
+            return;
+        }
+
+        // A single-record view always carries a rid parameter.
+        $rid = optional_param('rid', 0, PARAM_INT);
+        if ($rid <= 0) {
+            return;
+        }
+
+        $hook->add_html(
+            '<style>
+/* local_mention link preview cards */
+.lm-linkcard {
+    display: block;
+    width: 100%;
+    text-align: left;
+}
+.lm-linkcard .lm-card {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    border: 1px solid rgba(0,0,0,.12);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+    color: inherit;
+    text-decoration: none;
+    margin: 6px 0;
+    min-width: 0;
+    text-align: left;
+}
+.lm-linkcard .lm-card:hover,
+.lm-linkcard .lm-card:focus {
+    border-color: rgba(0,0,0,.28);
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
+    text-decoration: none;
+}
+.lm-linkcard .lm-card-icon {
+    flex: 0 0 120px;
+    max-width: 120px;
+    background: #f6f7f9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin: 0;
+}
+/* The <i> gets a fixed 28x28 box so the icon is dead-centre in the 120px
+   icon column. Font Awesome 6 renders the glyph through a ::before that
+   inherits the per-glyph advance width of the icon font; without an explicit
+   box the inline-block <i> can come out wider than the visible glyph (e.g.
+   66px) and the glyph sits off-centre inside it. A block box + line-height +
+   text-align:center makes the position deterministic. */
+.lm-linkcard .lm-card-icon i {
+    display: block;
+    width: 28px;
+    height: 28px;
+    font-size: 28px;
+    line-height: 28px;
+    text-align: center;
+    color: #6a737d;
+}
+.lm-linkcard .lm-card-icon-video { background: #1d1f24; }
+.lm-linkcard .lm-card-icon-video i { color: #fff; }
+.lm-linkcard .lm-card-icon-image { background: linear-gradient(135deg,#eef2f7,#dce3ec); }
+.lm-linkcard .lm-card-icon-document { background: #f0f4ff; }
+.lm-linkcard .lm-card-icon-document i { color: #4b7bec; }
+.lm-linkcard .lm-card-icon-course { background: #e9f5f0; }
+.lm-linkcard .lm-card-icon-course i { color: #1d7a5e; }
+.lm-linkcard .lm-card-icon-database { background: #f3edfa; }
+.lm-linkcard .lm-card-icon-database i { color: #7249c0; }
+.lm-linkcard .lm-card-icon-forum { background: #e8f0fe; }
+.lm-linkcard .lm-card-icon-forum i { color: #2b6cb0; }
+.lm-linkcard .lm-card-icon-user { background: #fef5e7; }
+.lm-linkcard .lm-card-icon-user i { color: #b9770e; }
+.lm-linkcard .lm-card-media {
+    flex: 0 0 160px;
+    max-width: 160px;
+    min-height: 90px;
+    position: relative;
+    background: #f6f7f9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+.lm-linkcard .lm-card-media img {
+    width: 100%;
+    height: 100%;
+    min-height: 90px;
+    object-fit: cover;
+    display: block;
+}
+.lm-linkcard .lm-card-play {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%,-50%);
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(0,0,0,.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.lm-linkcard .lm-card-play i {
+    color: #fff;
+    font-size: 16px;
+    margin-left: 3px;
+}
+.lm-linkcard .lm-card-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: left;
+    text-indent: 0;
+}
+.lm-linkcard .lm-card-body > * {
+    text-indent: 0;
+    padding: 0;
+    margin: 0;
+}
+.lm-linkcard .lm-card-title {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: #1d2226;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-align: left;
+}
+.lm-linkcard .lm-card-desc {
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #5c6670;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-align: left;
+}
+.lm-linkcard .lm-card-footer {
+    margin-top: 4px;
+    font-size: 12px;
+    color: #5c6670;
+    text-align: left;
+}
+.lm-linkcard .lm-card-site {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #8a9199;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: left;
+}
+.lm-linkcard .lm-card-icon i::before {
+    margin-left: -36px;
+}
+@media (max-width: 575.98px) {
+    .lm-linkcard .lm-card-media { flex-basis: 110px; max-width: 110px; }
+    .lm-linkcard .lm-card-icon { flex-basis: 70px; max-width: 70px; }
+}
+</style>'
+        );
+
+        $PAGE->requires->js_call_amd('local_mention/link_card', 'init');
+    }
 }

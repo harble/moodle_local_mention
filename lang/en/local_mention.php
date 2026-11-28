@@ -171,3 +171,7 @@ $string['mm_limit_enable_desc'] = 'When enabled, fields matched by the rules bel
 $string['mm_limit_rules'] = 'Multi-select field limit rules (one "description:max" per line)';
 $string['mm_limit_rules_desc'] = 'One rule per line in the format "fielddescription:max", e.g. channels:3 limits the field whose description is "channels" to at most 3 selected options. The description must exactly match the field description defined in the Database field (case and surrounding whitespace are ignored).';
 $string['multimenu_limit_hint'] = 'This field allows at most {max} selected options.';
+
+// Link preview cards.
+$string['linkcard_enable'] = 'Enable link preview cards in Database entries';
+$string['linkcard_enable_desc'] = 'When enabled, standalone links that occupy their own line in a Database entry view are automatically rendered as a rich preview card: thumbnail/icon on the left, title/description/source on the right. The whole card is clickable and opens the original URL in a new tab. Links embedded inside the text are not affected.';

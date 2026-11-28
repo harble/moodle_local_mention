@@ -42,4 +42,12 @@ $functions = array(
         'type' => 'write',
         'ajax' => true,
     ),
+    'local_mention_link_metadata' => array(
+        'classname' => 'local_mention\\external\\link_metadata',
+        'methodname' => 'execute',
+        'classpath' => '',
+        'description' => 'Fetch metadata for a URL so the client can render a rich link preview card',
+        'type' => 'read',
+        'ajax' => true,
+    ),
 );

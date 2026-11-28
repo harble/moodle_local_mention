@@ -420,4 +420,14 @@ if (has_capability('local/mention:manage', context_system::instance())) {
         '60',  // cols
         '6'    // rows
     ));
+
+    // 链接卡片预览开关。
+    // 在 Database 单条记录视图中，将独占一行的独立链接渲染为
+    // "左图右文"的富媒体卡片（默认启用）。
+    $settings->add(new admin_setting_configcheckbox(
+        'local_mention/enablelinkcard',
+        get_string('linkcard_enable', 'local_mention'),
+        get_string('linkcard_enable_desc', 'local_mention'),
+        1  // 默认启用
+    ));
 }

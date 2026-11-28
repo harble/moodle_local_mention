@@ -171,3 +171,7 @@ $string['mm_limit_enable_desc'] = '启用后将对下方规则中匹配的"多�
 $string['mm_limit_rules'] = '多选字段限制规则（每行：字段描述:最大数量）';
 $string['mm_limit_rules_desc'] = '每行一条规则，格式为"字段描述:最大数量"，例如 channels:3 表示对描述为 channels 的字段限制最多选 3 项。描述与 Database 字段定义中的"描述"完全一致（忽略大小写与首尾空格）。';
 $string['multimenu_limit_hint'] = '该字段最多只能选择 {max} 项。';
+
+// 链接卡片预览。
+$string['linkcard_enable'] = '启用 Database 条目中的链接卡片预览';
+$string['linkcard_enable_desc'] = '启用后，在 Database 数据库条目的阅读视图中，单独占一行的独立链接会自动渲染为"左侧图片/图标 + 右侧标题/描述/来源"的预览卡片。卡片整体可点击并在新标签页打开原链接。正文中内嵌的链接不受影响。';

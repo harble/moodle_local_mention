@@ -106,5 +106,14 @@ function xmldb_local_mention_upgrade($oldversion) {
         upgrade_plugin_savepoint($result, 2026091612, 'local', 'mention');
     }
 
+    // 2026091619：链接卡片预览功能。
+    // 无数据库结构变更：仅新增 external web service
+    // (local_mention_link_metadata) 与 before_footer_html_generation /
+    // before_standard_head_html_generation 钩子回调。版本号推进用于触发
+    // Moodle 重新解析 db/services.php 与 db/hooks.php。
+    if ($oldversion < 2026091619) {
+        upgrade_plugin_savepoint($result, 2026091619, 'local', 'mention');
+    }
+
     return $result;
 }
