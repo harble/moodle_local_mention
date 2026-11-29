@@ -310,7 +310,7 @@ if (has_capability('local/mention:manage', context_system::instance())) {
     ));
 
     // 仅赋予审核权限：对未列入自动审批的 Database 活动，隐藏相关人员的编辑/删除菜单。
-    // 除超管/系统管理员外，所有相关人员均不得对条目进行编辑或删除操作。
+    // 除超管/系统管理员以及创建人本人外，所有相关人员均不得对条目进行编辑或删除操作。
     $settings->add(new admin_setting_configcheckbox(
         'local_mention/enablereviewonly',
         get_string('enable_review_only', 'local_mention'),

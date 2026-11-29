@@ -100,7 +100,7 @@ $string['enable_approval_filter_desc'] = 'On Database activity record view pages
 
 // Review-only permission: hide edit/delete menus for non-auto-approved activities.
 $string['enable_review_only'] = 'Review-only: hide edit/delete for activities not auto-approved';
-$string['enable_review_only_desc'] = 'When enabled, for Database activities that are NOT listed in the "automatic content approval" setting, all related users except system administrators (site admin or system-level administrator/manager) no longer see the "Edit" and "Delete" items in the record action menus; only approve/reject operations remain.';
+$string['enable_review_only_desc'] = 'When enabled, for Database activities that are NOT listed in the "automatic content approval" setting, all related users except system administrators (site admin or system-level administrator/manager) and the record authors themselves no longer see the "Edit" and "Delete" items in the record action menus; only approve/reject operations remain.';
 
 // Course management default category.
 $string['enable_category_default'] = 'Default course management page to a manageable category';

@@ -451,7 +451,7 @@ class hook_callbacks {
     public static function before_footer_html_generation_approval_menu_filter(
         before_footer_html_generation $hook
     ): void {
-        global $PAGE;
+        global $DB, $PAGE, $USER;
 
         // Only operate on the native Database activity view page.
         if (strpos($PAGE->url->out(), '/mod/data/view.php') === false) {
@@ -472,10 +472,12 @@ class hook_callbacks {
 
         // Review-only mode: when enabled, for Database activities that are NOT
         // listed in "auto_approve_databases", hide the "Edit/Delete" items in
-        // the record action menus for everyone except system administrators.
-        // This must work regardless of the approve capability (the affected
-        // users are typically the record authors, who usually lack it).
+        // the record action menus for everyone except system administrators and
+        // the record authors themselves. This must work regardless of the
+        // approve capability (the affected users are typically the record
+        // authors, who usually lack it).
         $hideeditdelete = false;
+        $ownrecordids = [];
         $reviewonly = get_config('local_mention', 'enablereviewonly');
         if ((bool)$reviewonly) {
             $autolist = get_config('local_mention', 'auto_approve_databases');
@@ -493,6 +495,14 @@ class hook_callbacks {
                     || has_capability('moodle/course:update', $systemctx);
                 if (!$systemadmin) {
                     $hideeditdelete = true;
+                    // Collect the records this user created in the current
+                    // Database activity so the client can keep the
+                    // "Edit/Delete" items on their own entries.
+                    $ownrecordids = $DB->get_fieldset_sql(
+                        'SELECT id FROM {data_records} WHERE dataid = :dataid AND userid = :userid',
+                        ['dataid' => (int)$PAGE->cm->instance, 'userid' => (int)$USER->id]
+                    );
+                    $ownrecordids = array_map('intval', $ownrecordids);
                 }
             }
         }
@@ -508,7 +518,7 @@ class hook_callbacks {
         $PAGE->requires->js_call_amd(
             'local_mention/approval_menu_filter',
             'init',
-            [$canapprove, $hideeditdelete]
+            [$canapprove, $hideeditdelete, $ownrecordids]
         );
     }
 

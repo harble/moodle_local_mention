@@ -233,16 +233,38 @@ const openRejectDialog = async (recordid) => {
 
 /**
  * Remove the "Edit" and "Delete" items from an actions menu. This is used by
- * the review-only mode to strip those items from every record menu for the
- * current user, leaving only approve/reject (and any other) actions.
+ * the review-only mode to strip those items from record menus, leaving only
+ * approve/reject (and any other) actions.
+ *
+ * Record authors keep the "Edit"/"Delete" items on their own entries: the
+ * record behind the menu is resolved from its links so own records can be
+ * skipped.
  *
  * @param {HTMLElement} container The ##actionsmenu## container.
+ * @param {number[]} ownRecordIds Record ids created by the current user.
  */
-const removeEditDelete = (container) => {
+const removeEditDelete = (container, ownRecordIds = []) => {
     const dropdown = container.querySelector('.dropdown-menu, .dropdown-menu-end');
     if (!dropdown) {
         return;
     }
+
+    // Resolve the record id behind this menu from its links. Edit links carry
+    // a "rid=" parameter, delete links a "delete=" parameter.
+    let recordid = null;
+    dropdown.querySelectorAll('a[href]').forEach((link) => {
+        const href = link.getAttribute('href') || '';
+        const rid = getQueryParam(href, 'rid') ?? getQueryParam(href, 'delete');
+        if (rid !== null) {
+            recordid = rid;
+        }
+    });
+
+    // The author keeps the Edit/Delete items on their own entries.
+    if (recordid !== null && ownRecordIds.indexOf(recordid) !== -1) {
+        return;
+    }
+
     dropdown.querySelectorAll('a[href]').forEach((link) => {
         const href = link.getAttribute('href') || '';
         // Edit links point to /mod/data/edit.php; delete links carry a
@@ -257,9 +279,12 @@ const removeEditDelete = (container) => {
  * @param {boolean} canApproveCapability Whether the user holds mod/data:approve
  *                                       (informational; the server re-checks).
  * @param {boolean} hideEditDelete Whether the review-only mode should hide the
- *                                 Edit/Delete items for every record menu.
+ *                                 Edit/Delete items for the menus.
+ * @param {number[]} ownRecordIds Record ids created by the current user. Their
+ *                                menus keep the Edit/Delete items even in the
+ *                                review-only mode.
  */
-export const init = (canApproveCapability, hideEditDelete) => {
+export const init = (canApproveCapability, hideEditDelete, ownRecordIds = []) => {
     const containers = Array.from(document.querySelectorAll('.entry-actionsmenu'));
     if (containers.length === 0) {
         return;
@@ -267,9 +292,9 @@ export const init = (canApproveCapability, hideEditDelete) => {
 
     // Review-only mode hides edit/delete for this user even when they are not
     // an approver (typically the record authors), so it must not depend on the
-    // approve capability.
+    // approve capability. The author's own entries keep their Edit/Delete items.
     if (hideEditDelete) {
-        containers.forEach(removeEditDelete);
+        containers.forEach((container) => removeEditDelete(container, ownRecordIds));
     }
 
     if (!canApproveCapability) {
