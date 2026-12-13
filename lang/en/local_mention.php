@@ -94,6 +94,10 @@ $string['entryviewcounttarget_desc'] = 'A CSS selector of the element after whic
 $string['entryviewdateformat'] = 'Entry view date format';
 $string['entryviewdateformat_desc'] = 'PHP strftime style format used for the ##timeadded## / ##timemodified## labels on the native Database single-record view page. Leave empty to keep the default. Example: %Y/%m/%d %H:%M produces 2026/09/30 14:30.';
 
+// vitrinadb directory page redirect related settings.
+$string['vitrinadb_instance_map'] = 'Database to vitrinadb block instance mapping';
+$string['vitrinadb_instance_map_desc'] = 'When a Database entry is deleted and the user is redirected to the vitrinadb directory page, this mapping chooses the target block instance. One mapping per line in the format databaseid:blockinstanceid (e.g. 81:12). Lines starting with # are treated as comments. Activities with a mapping use the configured value; activities without one fall back to auto-resolving the vitrinadb block\'s sourcecourse rules. Leave empty to always use auto-resolution.';
+
 // Approval menu filtering.
 $string['enable_approval_filter'] = 'Hide approve/disapprove menu by reviewer';
 $string['enable_approval_filter_desc'] = 'On Database activity record view pages, only show the "approve/disapprove" menu items to the current user when they are an assigned reviewer of the entry (or are configured as a fallback reviewer). Site administrators always keep approval rights.';

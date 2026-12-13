@@ -94,6 +94,10 @@ $string['entryviewcounttarget_desc'] = '指定浏览计数徽章插入到哪个�
 $string['entryviewdateformat'] = '条目视图时间格式';
 $string['entryviewdateformat_desc'] = '原生 Database 单条查看页面上 ##timeadded## / ##timemodified## 时间标签使用的 PHP strftime 格式。留空则保持默认。示例：%Y/%m/%d %H:%M 会显示为 2026/09/30 14:30。';
 
+// vitrinadb 目录页跳转相关设置。
+$string['vitrinadb_instance_map'] = 'Database 到 vitrinadb 块实例的映射';
+$string['vitrinadb_instance_map_desc'] = '删除 Database 条目并跳转到 vitrinadb 目录页时，按此映射确定目标块实例。每行一条，格式为 数据库ID:块实例ID（例如 81:12），以 # 开头的行视为注释。已配置映射的活动使用配置值；未配置的活动自动反查 vitrinadb 块的 sourcecourse 规则。留空则全部使用自动反查。';
+
 // 审批菜单过滤。
 $string['enable_approval_filter'] = '按审核人隐藏批准/撤销批准菜单';
 $string['enable_approval_filter_desc'] = '在 Database 活动查看页面上，仅当当前用户是该条目的审核人（或被配置为兜底审核人）时，才对其显示"批准/撤销批准"菜单项。系统管理员始终拥有审批权。';

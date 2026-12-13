@@ -1123,4 +1123,177 @@ class hook_callbacks {
 
         $PAGE->requires->js_call_amd('local_mention/link_card', 'init');
     }
+
+    /**
+     * Callback for before_footer_html_generation hook.
+     *
+     * On the Database activity entry-edit page (/mod/data/edit.php), reroutes
+     * the sticky-footer "Cancel" button to the URL carried by the "backto"
+     * query parameter of the current page. The server-side PARAM_LOCALURL
+     * filter can empty a multi-encoded value, so the target is re-read
+     * client-side straight from the address bar; only same-site targets are
+     * honoured.
+     *
+     * @param before_footer_html_generation $hook The hook instance.
+     */
+    public static function before_footer_html_generation_edit_cancel_backto(
+        before_footer_html_generation $hook
+    ): void {
+        global $PAGE;
+
+        // Only operate on the native Database activity add/edit page.
+        if (strpos($PAGE->url->out(), '/mod/data/edit.php') === false) {
+            return;
+        }
+
+        // Only process module contexts for the Database activity.
+        if (!$PAGE->cm || $PAGE->cm->modname !== 'data') {
+            return;
+        }
+
+        $PAGE->requires->js_call_amd('local_mention/edit_cancel_backto', 'init');
+    }
+
+    /**
+     * Callback for before_footer_html_generation hook.
+     *
+     * On the Database activity delete-confirmation page
+     * (/mod/data/view.php?d=X&delete=Y), reroutes both the "Cancel" and the
+     * "Delete" buttons to the vitrinadb directory page serving this Database
+     * (/blocks/vitrinadb/?view=default&id=INSTANCE&single=1) instead of the
+     * native record-list page. The Cancel button first tries to go back to
+     * the page the user came from (same-site HTTP Referer), falling back to
+     * the vitrinadb directory page.
+     *
+     * The target block instance can be pinned per Database through the
+     * "local_mention/vitrinadb_instance_map" setting; when no mapping exists
+     * the block's own resolver is used as a fallback.
+     *
+     * @param before_footer_html_generation $hook The hook instance.
+     */
+    public static function before_footer_html_generation_delete_redirect(
+        before_footer_html_generation $hook
+    ): void {
+        global $PAGE;
+
+        // Only operate on the native Database activity view page.
+        if (strpos($PAGE->url->out(), '/mod/data/view.php') === false) {
+            return;
+        }
+
+        // Only process module contexts for the Database activity.
+        if (!$PAGE->cm || $PAGE->cm->modname !== 'data') {
+            return;
+        }
+
+        // Only the delete-confirmation renders (no "confirm" yet).
+        $delete = optional_param('delete', 0, PARAM_INT);
+        $serialdelete = optional_param('serialdelete', null, PARAM_RAW);
+        $confirm = optional_param('confirm', 0, PARAM_INT);
+        if ($delete <= 0 && empty($serialdelete)) {
+            return;
+        }
+        if (!empty($confirm)) {
+            return;
+        }
+
+        // Resolve the vitrinadb block instance hosting this Database and
+        // build the directory URL to redirect to. A mapping configured in
+        // settings wins, the auto-resolver is the fallback.
+        $instanceid = self::find_vitrinadb_instance_for_data((int)$PAGE->cm->instance);
+        if ($instanceid <= 0) {
+            return;
+        }
+
+        $url = new \moodle_url('/blocks/vitrinadb/', [
+            'view' => 'default',
+            'id' => $instanceid,
+            'single' => 1,
+        ]);
+
+        // The page the user came from before opening the confirmation page.
+        // Validated with PARAM_LOCALURL so only same-site targets pass.
+        $cancelurl = '';
+        if (!empty($_SERVER['HTTP_REFERER'])) {
+            $referrer = clean_param($_SERVER['HTTP_REFERER'], PARAM_LOCALURL);
+            if ($referrer !== '') {
+                $cancelurl = $referrer;
+            }
+        }
+
+        $PAGE->requires->js_call_amd('local_mention/delete_redirect', 'init', [$url->out(false), $cancelurl]);
+    }
+
+    /**
+     * Find the block_vitrinadb block instance that resolves to the given
+     * Database (mod_data) instance.
+     *
+     * A per-Database mapping configured in "local_mention/vitrinadb_instance_map"
+     * (one "dataid:blockinstanceid" per line) is honoured first. When no
+     * mapping exists, reuses
+     * \block_vitrinadb\local\controller::resolve_data_id_for_instance() so
+     * the configured sourcecourse/categories rules are applied in exactly the
+     * same way the directory page resolves them. The result is cached for the
+     * current request because every delete-confirmation render repeats the
+     * lookup.
+     *
+     * @param int $dataid The mod_data instance id.
+     * @return int The matching block instance id, or 0 when none matches.
+     */
+    private static function find_vitrinadb_instance_for_data(int $dataid): int {
+        global $DB;
+
+        if ($dataid <= 0) {
+            return 0;
+        }
+
+        static $cache = [];
+        if (array_key_exists($dataid, $cache)) {
+            return $cache[$dataid];
+        }
+
+        // 1) Honour the explicit per-Database mapping configured in settings.
+        $mapping = get_config('local_mention', 'vitrinadb_instance_map');
+        if (!empty($mapping)) {
+            foreach (explode("\n", $mapping) as $line) {
+                $line = trim($line);
+                if ($line === '' || $line[0] === '#') {
+                    continue;
+                }
+                $parts = explode(':', $line);
+                if (count($parts) !== 2) {
+                    continue;
+                }
+                $mappeddata = (int)trim($parts[0]);
+                $mappedid = (int)trim($parts[1]);
+                if ($mappeddata === $dataid && $mappedid > 0) {
+                    $cache[$dataid] = $mappedid;
+                    return $mappedid;
+                }
+            }
+        }
+
+        // 2) Auto-resolve through the block's own resolver.
+        if (!class_exists('\block_vitrinadb\local\controller')) {
+            $cache[$dataid] = 0;
+            return 0;
+        }
+
+        $instanceid = 0;
+        $instances = $DB->get_records('block_instances', ['blockname' => 'vitrinadb']);
+        foreach ($instances as $instance) {
+            try {
+                $resolved = \block_vitrinadb\local\controller::resolve_data_id_for_instance((int)$instance->id);
+            } catch (\Throwable $e) {
+                continue;
+            }
+            if ($resolved === $dataid) {
+                $instanceid = (int)$instance->id;
+                break;
+            }
+        }
+
+        $cache[$dataid] = $instanceid;
+        return $instanceid;
+    }
 }

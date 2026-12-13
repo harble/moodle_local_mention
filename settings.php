@@ -223,6 +223,21 @@ if (has_capability('local/mention:manage', context_system::instance())) {
     // 浏览计数设置
     // =========================================================================
 
+    // Database → vitrinadb 块实例映射配置
+    // 删除 Database 条目确认后跳转到 vitrinadb 目录页时，用于确定目标块实例。
+    // 每行格式：数据库ID:块实例ID（如 81:12），支持 # 注释行。
+    // 配置了映射时优先使用映射值；未配置的数据库自动通过 vitrinadb 块的
+    // sourcecourse 规则反查。
+    $settings->add(new admin_setting_configtextarea(
+        'local_mention/vitrinadb_instance_map',
+        get_string('vitrinadb_instance_map', 'local_mention'),
+        get_string('vitrinadb_instance_map_desc', 'local_mention'),
+        '',  // 默认值：空（全部走自动反查）
+        PARAM_RAW,
+        '30',  // cols
+        '6'    // rows
+    ));
+
     // 启用/禁用 Database 条目浏览计数
     // 在原生 Database 单条查看页面记录聚合浏览计数
     $settings->add(new admin_setting_configcheckbox(
