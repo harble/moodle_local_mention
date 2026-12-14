@@ -1155,6 +1155,87 @@ class hook_callbacks {
     }
 
     /**
+     * Callback for before_http_headers hook.
+     *
+     * For non-admin users visiting the plain Database activity entry page
+     * (/mod/data/view.php?id=X with no record/action parameters), redirect
+     * straight to the vitrinadb directory page hosting this database. Admins
+     * keep the native page. Record drill-downs (rid), delete confirmations,
+     * approvals and the edit page are never intercepted because they carry
+     * their own parameters and are handled by dedicated hooks.
+     *
+     * @param before_http_headers $hook The hook instance.
+     */
+    public static function before_http_headers_data_entry_redirect(
+        \core\hook\output\before_http_headers $hook
+    ): void {
+        global $PAGE;
+
+        // Only the native Database activity view page.
+        if ($PAGE === null || strpos($PAGE->url->out(), '/mod/data/view.php') === false) {
+            return;
+        }
+
+        // Only module entry forms (cmid "id" or "d") matter here; views
+        // targeting a single record or performing an action are skipped.
+        $id = optional_param('id', 0, PARAM_INT);
+        $d = optional_param('d', 0, PARAM_INT);
+        if ($id <= 0 && $d <= 0) {
+            return;
+        }
+
+        $rid = optional_param('rid', 0, PARAM_INT);
+        $delete = optional_param('delete', 0, PARAM_INT);
+        $approve = optional_param('approve', 0, PARAM_INT);
+        $disapprove = optional_param('disapprove', 0, PARAM_INT);
+        $confirm = optional_param('confirm', 0, PARAM_INT);
+        $serialdelete = optional_param('serialdelete', null, PARAM_RAW);
+        $multidelete = optional_param_array('delcheck', null, PARAM_INT);
+        if ($rid > 0 || $delete > 0 || $approve > 0 || $disapprove > 0 || $confirm > 0 ||
+                !empty($serialdelete) || !empty($multidelete)) {
+            return;
+        }
+
+        // Admins, site-level managers and guests keep the native page.
+        if (is_siteadmin() || isguestuser() || !isloggedin()) {
+            return;
+        }
+        $systemctx = \context_system::instance();
+        if (has_capability('moodle/site:config', $systemctx) ||
+                has_capability('moodle/course:update', $systemctx)) {
+            return;
+        }
+
+        // Resolve the dataid: prefer the already-loaded course module, then
+        // fall back to the "d" parameter.
+        $dataid = 0;
+        if (!empty($PAGE->cm) && $PAGE->cm->modname === 'data') {
+            $dataid = (int)$PAGE->cm->instance;
+        } else if ($id > 0) {
+            $cm = get_coursemodule_from_id('data', $id, 0, false, MUST_EXIST);
+            $dataid = $cm ? (int)$cm->instance : 0;
+        } else {
+            $dataid = (int)$d;
+        }
+        if ($dataid <= 0) {
+            return;
+        }
+
+        // A configured vitrinadb mapping (or the auto-resolver) decides the
+        // destination; without a match the native page stays untouched.
+        $instanceid = self::find_vitrinadb_instance_for_data($dataid);
+        if ($instanceid <= 0) {
+            return;
+        }
+
+        redirect(new \moodle_url('/blocks/vitrinadb/', [
+            'view' => 'default',
+            'id' => $instanceid,
+            'single' => 1,
+        ]));
+    }
+
+    /**
      * Callback for before_footer_html_generation hook.
      *
      * On the Database activity delete-confirmation page

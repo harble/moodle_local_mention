@@ -101,4 +101,8 @@ $callbacks = [
         'hook' => \core\hook\output\before_footer_html_generation::class,
         'callback' => [\local_mention\hook_callbacks::class, 'before_footer_html_generation_delete_redirect'],
     ],
+    [
+        'hook' => \core\hook\output\before_http_headers::class,
+        'callback' => [\local_mention\hook_callbacks::class, 'before_http_headers_data_entry_redirect'],
+    ],
 ];
