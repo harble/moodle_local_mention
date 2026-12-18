@@ -41,10 +41,9 @@ class database_review_notification extends \core\task\adhoc_task {
             return;
         }
 
-        // 已审核的条目无需通知（与 process_record_review 中的判断保持一致）
-        if ((int)$record->approved != 0) {
-            return;
-        }
+        // 注意：不能仅因条目已审核就提前 return——外部图片本地化对所有条目都必须执行。
+        // process_record_review() 内部会先执行 localize_external_images()，
+        // 再自行判断已审核状态并跳过通知流程。
 
         // 构造条目查看 URL（与 mod_data 前端一致）
         $url = (new \moodle_url('/mod/data/view.php', [

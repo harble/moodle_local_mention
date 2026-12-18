@@ -301,8 +301,14 @@ class database_observer {
             $fulltags = $matches[0];  // 完整的 <img> 标签
 
             for ($i = 0; $i < count($urls); $i++) {
-                $url = $urls[$i];
-                $fulltag = $fulltags[$i];
+                // 保留原始 src 与完整标签（可能带反引号/引号等复制残留字符）
+                $urlraw = $urls[$i];
+                $fulltagraw = $fulltags[$i];
+                // 清洗 URL 中的反引号/引号/空白字符，否则协议判断与 host 解析会失败，
+                // 图片将无法被本地化。
+                $url = trim($urlraw, "`\"' \t\n\r\0\x0B");
+                // 同步清洗标签中的 URL，确保后续 str_replace 能匹配
+                $fulltag = str_replace($urlraw, $url, $fulltagraw);
 
                 // 跳过已经是 @@PLUGINFILE@@ 的本地引用
                 if (strpos($url, '@@PLUGINFILE@@') !== false) {
@@ -418,8 +424,10 @@ class database_observer {
                     }
 
                     // 替换 HTML 中的外部 URL 为 @@PLUGINFILE@@ 引用
+                    // 注意：用原始标签 fulltagraw 作为匹配目标（可能含反引号残留），
+                    // 替换后的 newtag 内部 URL 已是清洗后的 @@PLUGINFILE@@ 引用。
                     $newtag = str_replace($url, '@@PLUGINFILE@@/' . rawurlencode($filename), $fulltag);
-                    $html = str_replace($fulltag, $newtag, $html);
+                    $html = str_replace($fulltagraw, $newtag, $html);
                     $modified = true;
                 } catch (\Exception $e) {
                     // 下载失败时保留原始 URL，不中断流程
