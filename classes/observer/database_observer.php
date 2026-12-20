@@ -241,7 +241,7 @@ class database_observer {
      * @param \stdClass $cm 课程模块记录
      * @param \stdClass $record 条目记录
      */
-    private static function localize_external_images(\stdClass $cm, \stdClass $record): void {
+    public static function localize_external_images(\stdClass $cm, \stdClass $record): void {
         global $DB, $CFG;
 
         // 获取本站域名，用于排除本站图片

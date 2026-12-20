@@ -401,6 +401,29 @@ if (has_capability('local/mention:manage', context_system::instance())) {
         )
     ));
 
+    // 存量条目外部图片本地化补扫的管理页面入口
+    // 页面本身不下载图片，只扫描候选条目并按批入队 adhoc 任务
+    // （local_mention\task\sync_external_images），由 cron 分批执行本地化
+    // 显式传入 local/mention:manage：与设置页一致的可见性权限，
+    // 否则默认将退回 moodle/site:config，Manager 角色会"看到链接但无权限访问"
+    $ADMIN->add('localplugins', new admin_externalpage(
+        'local_mention_syncextimages',
+        get_string('sync_external_images', 'local_mention'),
+        new moodle_url('/local/mention/sync_external_images.php'),
+        'local/mention:manage'
+    ));
+
+    // 在设置页中提供一个直接跳转到图片本地化补扫页的链接
+    $settings->add(new admin_setting_heading(
+        'local_mention/syncextimageslink',
+        get_string('sync_external_images', 'local_mention'),
+        html_writer::link(
+            new moodle_url('/local/mention/sync_external_images.php'),
+            get_string('sync_external_images', 'local_mention'),
+            ['class' => 'btn btn-primary btn-sm mt-2']
+        )
+    ));
+
     // Database 文本域字段中的安全 iframe 白名单域名
     // 每行一个域名；该列表内的 iframe 在保存时会被保留而不会被清洗移除。
     // 留空表示不启用白名单保护（保持默认行为：所有 iframe 都会被移除）。
