@@ -28,10 +28,17 @@ defined('MOODLE_INTERNAL') || die();
  * - <roles> is a comma separated (Chinese or English) list of role local
  *   names (the "Custom full name" configured when editing a role). The
  *   keyword ALL (case-insensitive) or an empty value hides the element for
- *   every user.
- * - When roles are given, a user matches if they are assigned to any of the
- *   listed roles in ANY context (ANYCONTEXT semantics, mirroring Boost Union
- *   smart menus).
+ *   every user except site administrators.
+ * - When roles are given, the rule matches only when the user's global
+ *   highest archetype level is equal to or lower than the highest archetype
+ *   level of the listed roles. The user level is computed over every role
+ *   they hold anywhere (ANYCONTEXT semantics, mirroring Boost Union smart
+ *   menus), which stops a higher ranking user (e.g. an administrator) from
+ *   being hidden merely because they also hold a lower role somewhere (e.g.
+ *   a student enrolment inside one single course).
+ * - Site administrators are always exempt from every rule, including ALL.
+ * - Roles without a known archetype (custom roles) default to the
+ *   editingteacher level.
  * - The trailing <note> is only for administration readability and takes no
  *   part in the hiding decision.
  *
@@ -44,11 +51,42 @@ class element_hider {
     /** Configuration key holding the rule textarea content. */
     const CONFIG_KEY = 'element_hider_rules';
 
+    /**
+     * Ranked weight of each role archetype, used to compare the level of the
+     * roles in a rule against the level of the current user.
+     *
+     * @var array<string,int>
+     */
+    const ARCHETYPE_WEIGHTS = [
+        'guest' => 0,
+        'student' => 10,
+        'teacher' => 20,
+        'editingteacher' => 30,
+        'coursecreator' => 40,
+        'manager' => 50,
+    ];
+
+    /**
+     * Default weight for roles whose archetype is empty or not covered by
+     * ARCHETYPE_WEIGHTS (usually custom roles). Use the editingteacher level
+     * as a neutral fallback so an unknown role is never silently treated as
+     * stronger than a manager.
+     *
+     * @var int
+     */
+    const DEFAULT_ARCHETYPE_WEIGHT = 30;
+
     /** In-process cache of the parsed rules for this user. */
     private static $rules = null;
 
     /** In-process cache of the role display-name to id map. */
     private static $rolelookup = null;
+
+    /** In-process cache of role id => archetype weight. */
+    private static $roleweights = null;
+
+    /** In-process cache of user id => highest archetype weight. */
+    private static $userlevels = [];
 
     /**
      * Return the CSS selectors that should be hidden for the current user.
@@ -168,8 +206,13 @@ class element_hider {
     private static function rule_matches(array $rule): bool {
         global $USER;
 
+        // Site administrators are always exempt, including from ALL rules.
+        if (is_siteadmin()) {
+            return false;
+        }
+
         if (empty($rule['roles'])) {
-            // No roles restriction -> apply to everybody.
+            // No roles restriction -> apply to everybody else.
             return true;
         }
 
@@ -181,42 +224,101 @@ class element_hider {
             return false;
         }
 
-        return self::user_has_any_role((int) $USER->id, $rule['roles']);
+        return self::user_role_level_matches((int) $USER->id, $rule['roles']);
     }
 
     /**
-     * Returns true if the user holds any of the given role local names in ANY
-     * context. This intentionally uses role assignments directly (not the
-     * capability inheritance chain) to match Boost Union's ANYCONTEXT logic.
+     * Returns true when the user's highest archetype level (computed over every
+     * role assigned to them in ANY context) is equal to or lower than the
+     * highest archetype level among the roles listed in the rule.
+     *
+     * A rule such as "学生,达人" therefore only matches users whose global
+     * level does not exceed the highest level among 学生 (student) and 达人
+     * (coursecreator). An administrator who merely holds a student enrolment
+     * inside a single course has a much higher global level and is not hidden.
      *
      * @param int $userid
      * @param string[] $rolenames Role local names to test (as supplied).
      * @return bool
      */
-    private static function user_has_any_role(int $userid, array $rolenames): bool {
-        global $DB;
-
+    private static function user_role_level_matches(int $userid, array $rolenames): bool {
         $bynamelookup = self::get_all_roles_by_localname();
 
-        $roleids = [];
+        $rulelevel = -1;
         foreach ($rolenames as $name) {
             $normalised = self::normalise($name);
             if ($normalised !== '' && isset($bynamelookup[$normalised])) {
-                $roleids[$bynamelookup[$normalised]] = true;
+                $weight = self::role_archetype_weight((int) $bynamelookup[$normalised]);
+                if ($weight > $rulelevel) {
+                    $rulelevel = $weight;
+                }
             }
         }
-        $roleids = array_keys($roleids);
-        if (empty($roleids)) {
+
+        // None of the configured role names could be resolved.
+        if ($rulelevel < 0) {
             return false;
         }
 
-        [$insql, $inparam] = $DB->get_in_or_equal($roleids, SQL_PARAMS_NAMED, 'rl');
-        $params = array_merge(['uid' => $userid], $inparam);
-        return $DB->count_records_sql(
-            "SELECT COUNT(1) FROM {role_assignments}
-              WHERE userid = :uid AND roleid $insql",
-            $params
-        ) > 0;
+        $userlevel = self::user_highest_archetype_weight($userid);
+
+        return $userlevel <= $rulelevel;
+    }
+
+    /**
+     * Archetype weight of a single role (by id), cached for the request.
+     *
+     * Roles whose archetype is empty or unknown (custom roles) fall back to
+     * the default editingteacher weight.
+     *
+     * @param int $roleid
+     * @return int
+     */
+    private static function role_archetype_weight(int $roleid): int {
+        global $DB;
+
+        if (self::$roleweights === null) {
+            self::$roleweights = [];
+            $roles = $DB->get_records('role', null, '', 'id,archetype');
+            foreach ($roles as $role) {
+                $archetype = trim((string) $role->archetype);
+                self::$roleweights[(int) $role->id] =
+                    self::ARCHETYPE_WEIGHTS[$archetype] ?? self::DEFAULT_ARCHETYPE_WEIGHT;
+            }
+        }
+
+        return self::$roleweights[$roleid] ?? self::DEFAULT_ARCHETYPE_WEIGHT;
+    }
+
+    /**
+     * Highest archetype weight among every role assigned to the user anywhere.
+     * Users without any assignment weigh the least (-1).
+     *
+     * @param int $userid
+     * @return int
+     */
+    private static function user_highest_archetype_weight(int $userid): int {
+        global $DB;
+
+        if (array_key_exists($userid, self::$userlevels)) {
+            return self::$userlevels[$userid];
+        }
+
+        $roleids = $DB->get_fieldset_sql(
+            'SELECT DISTINCT roleid FROM {role_assignments} WHERE userid = :uid',
+            ['uid' => $userid]
+        );
+
+        $highest = -1;
+        foreach ($roleids as $roleid) {
+            $weight = self::role_archetype_weight((int) $roleid);
+            if ($weight > $highest) {
+                $highest = $weight;
+            }
+        }
+
+        self::$userlevels[$userid] = $highest;
+        return $highest;
     }
 
     /**

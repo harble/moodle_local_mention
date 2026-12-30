@@ -131,7 +131,7 @@ $string['reject_content'] = '<p>您在「{$a->dataname}」分享的条目已被�
 $string['enable_element_hider'] = '启用按角色隐藏页面元素';
 $string['enable_element_hider_desc'] = '开启后根据下方规则，在页面上隐藏指定的元素。';
 $string['element_hider_rules'] = '页面元素隐藏规则';
-$string['element_hider_rules_desc'] = '每行一条规则，格式：角色列表 | CSS选择器 | 备注<br>角色列表：填写角色的"自定义角色全称"，多个角色用英文或中文逗号分隔。留空或填写 ALL（不区分大小写）表示对所有用户生效。<br>CSS选择器：要隐藏的元素选择器，例如 .block_xxx 或 #some-id。<br>备注：仅用于备注说明，不参与隐藏逻辑。<br>示例：<pre>审核员,管理员 | .block_vitrina | 首页侧栏<br> | .block_totop | 所有人隐藏<br>ALL | #footer | 全局隐藏</pre>';
+$string['element_hider_rules_desc'] = '每行一条规则，格式：角色列表 | CSS选择器 | 备注<br>角色列表：填写角色的"自定义角色全称"，多个角色用英文或中文逗号分隔。留空或填写 ALL（不区分大小写）表示对所有用户生效（超级管理员除外）。<br>匹配规则：按角色层级比较。仅当用户全局最高角色层级（由该用户在任意上下文持有的全部角色计算）不高于规则角色列表中的最高层级时，规则才生效。例如管理员仅在某门课程中同时拥有学生身份，其全局层级仍是管理员，不会被学生级别规则隐藏。<br>超级管理员始终豁免所有规则（包括 ALL）。未内置层级的自定义角色默认按"课程编辑教师"层级处理。<br>CSS选择器：要隐藏的元素选择器，例如 .block_xxx 或 #some-id。<br>备注：仅用于备注说明，不参与隐藏逻辑。<br>示例：<pre>审核员,达人 | .block_vitrina | 首页侧栏<br> | .block_totop | 所有人隐藏<br>ALL | #footer | 全局隐藏</pre>';
 
 // 课程摘要自动注入。
 $string['coursesummary'] = '课程描述';
