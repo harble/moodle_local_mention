@@ -606,6 +606,13 @@ class hook_callbacks {
             return;
         }
 
+        // Site administrators and users with site-level config capabilities are
+        // exempt: they manage entries in bulk and must not be constrained by the
+        // front-end multi-select limit.
+        if (is_siteadmin() || has_capability('moodle/site:config', \context_system::instance())) {
+            return;
+        }
+
         // Only operate on the native Database activity add/edit page.
         if (strpos($PAGE->url->out(), '/mod/data/edit.php') === false) {
             return;
